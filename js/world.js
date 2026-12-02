@@ -381,7 +381,7 @@ class Playfield extends Phaser.Scene {
 }
 export function mount(){
   return new Promise(resolve=>{
-    const game=new Phaser.Game({type:Phaser.AUTO,parent:'world',backgroundColor:'#392a43',scale:{mode:Phaser.Scale.RESIZE,width:innerWidth,height:innerHeight},render:{antialias:true},scene:Playfield});
+    const game=new Phaser.Game({type:Phaser.CANVAS,parent:'world',backgroundColor:'#392a43',scale:{mode:Phaser.Scale.RESIZE,width:innerWidth,height:innerHeight},render:{antialias:true},scene:Playfield});
     game.events.once('momo-ready',resolve);
   });
 }

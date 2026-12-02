@@ -9,7 +9,8 @@ export const games=[
  ['리듬 놀이','빛이 중앙 원에 들어오는 순간 화면을 두드리세요.']
 ];
 export function play(scene,index,report,finish){
- const w=scene.scale.width,h=scene.scale.height, start=scene.time.now;
+ const w=scene.scale.width,h=scene.scale.height;
+ let start=null;
  const duration=[35,32,32,75,90,35][index], objects=[];
  let score=0,last=0,end=false,flipped=[],wait=0,pairs=0,stage=0,panTime=0;
  const add=obj=>{scene.effects.add(obj.setDepth(7));objects.push(obj);return obj};
@@ -87,6 +88,7 @@ export function play(scene,index,report,finish){
    };
  }
  function tick(ms){
+   if(start===null)start=ms;
    const t=(ms-start)/1000;
    if(t>=duration){stop();return}
    report(score,Math.ceil(duration-t));
