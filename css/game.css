@@ -16,3 +16,22 @@ details{margin:.7em 0;padding:.55em;border:1px solid #e1c6b4;border-radius:.8em}
 .recipe-board{position:relative;width:min(68vw,450px);height:clamp(110px,29vh,270px);background:radial-gradient(ellipse at center,#efdbb7,#dbc1a0);border:4px solid #d7af92;border-radius:1.2em;touch-action:none}.recipe-food,.recipe-cut,.recipe-topping{position:absolute;pointer-events:none;transform:translate(-50%,-50%)}.recipe-food{left:50%;top:50%;height:83%;max-width:90%;object-fit:contain}.recipe-cut{height:54%;width:2px;background:#fff4d1;box-shadow:0 0 6px #682d3b;transform:translate(-50%,-50%) rotate(22deg)}.recipe-topping{width:13%;height:22%;object-fit:contain}.ingredient{touch-action:none}.ingredient img{width:2.3em;vertical-align:middle;pointer-events:none}
 @supports not (height:1dvh){dialog{max-height:78vh}}
 .room-info button{color:#4b344b;text-shadow:none;min-height:32px}.wardrobe-preview{margin-bottom:.3em}.wardrobe-preview img{-webkit-user-drag:none;user-select:none}
+:root{--ink:#453b31;--berry:#416958;--paper:#fff8ea;color:var(--ink);font-family:ui-rounded,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif}
+#studio{position:absolute;inset:0;touch-action:none}#studio canvas{display:block}
+#app{height:100dvh}#lighting{background:linear-gradient(0deg,#6148201c,transparent 18%,transparent 85%,#45392512)}
+#nav{background:#fff8eaf5;border:1px solid #dac5a8;box-shadow:0 4px 20px #60432329;border-radius:2em;padding:.30em}
+#nav button,#nav button[aria-current=true]{color:#514b3e;font-weight:650}#nav button[aria-current=true]{background:#496d5d;color:#fff9e8;border-radius:1.8em}
+body[data-view=house] #clock{display:none}body[data-view=house] #progress{margin-left:auto}#progress{background:#fff8eaf0;color:#4b5e47;text-shadow:none;border:1px solid #dfcbaa;border-radius:1em;font-size:.9em}
+body[data-view=house] #hud{top:max(18px,env(safe-area-inset-top));right:2%}
+.room-head{position:absolute;left:2.5%;top:2.5%;color:#4d5140}.room-head small{font-size:.66em;letter-spacing:.16em;font-weight:800}.room-head h1{font-family:ui-serif,Georgia,serif;margin:.12em 0;font-size:clamp(19px,2.1vw,33px);letter-spacing:-.06em}
+.roomtabs{left:50%;right:auto;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);flex-wrap:nowrap;background:#fff9edee;border:1px solid #ddc8ac;border-radius:1.2em;padding:.25em;gap:.15em;box-shadow:0 3px 14px #704f2720}
+.roomtabs button{display:grid;justify-items:center;gap:0;background:none;border:0;font-size:.76em;min-width:4.2em;font-weight:750;min-height:43px;border-radius:1.1em}.roomtabs img{width:2.2em;height:2em;object-fit:contain}.roomtabs button[aria-current=true]{color:#fff8e9;background:#557a66}
+.friend-card{position:absolute;left:2.5%;bottom:14%;display:grid;color:#4e5744;background:#fff9e7e8;border-radius:.85em;padding:.42em .8em}.friend-card small{font-size:.62em}.friend-card b{font-size:1.05em}
+.status{left:2.5%;bottom:9%;gap:.18em}.status span{font-size:.72em;background:#fff7e6e8;color:#534c40}
+.room-side{right:2.4%;bottom:9%;gap:.35em}.room-side button,.hint{background:#fff8ebee;border:1px solid #ceb899;color:#445744;font-weight:650}
+.hint{position:absolute;bottom:18%;left:50%;transform:translateX(-50%);border-radius:2em;font-size:.79em;min-height:32px;white-space:nowrap}.warm-banner{top:7%;background:#fff6e7e8;color:#506648;text-shadow:none;border:0}.caption{background:#435c49d9;border-radius:1.4em;padding:.6em 1em}
+@media(max-width:700px) and (orientation:portrait){.room-head{top:10px}.roomtabs{top:75px;width:95%;justify-content:space-around}.roomtabs button{min-width:0;flex:1}.friend-card{bottom:21%}.status{bottom:17%}.room-side{bottom:10%}.hint{bottom:28%;font-size:.78em}.room-head h1{font-size:21px}#nav{bottom:max(8px,env(safe-area-inset-bottom))}#nav button{font-size:.9em}.warm-banner{top:16%}}
+@media(max-height:470px) and (orientation:landscape){.roomtabs img{display:none}.roomtabs button{min-height:30px}.friend-card{bottom:22%}.status,.room-side{bottom:16%}.hint{bottom:23%}.room-head small{display:none}}
+#world[hidden]{display:block;visibility:hidden;pointer-events:none}
+.room-head{background:#fff3dcdd;border:1px solid #dec2a480;border-radius:1.25em;padding:.48em 1em;box-shadow:0 2px 0 #ac82643b}
+.room-head h1{color:#4e5141}.roomtabs{box-shadow:0 4px 0 #a57c6527}.roomtabs button[aria-current=true]{box-shadow:inset 0 -3px #38574b65}.friend-card{border:1px solid #d5bf9b;box-shadow:0 2px 0 #af886735}.room-side button{box-shadow:0 2px 0 #9b76523b}
