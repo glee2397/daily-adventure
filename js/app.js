@@ -144,7 +144,7 @@ function house() {
     return `<div class="room-info"><b>${games[mini][0]}</b> · ${names[S.state.selected]} · <span id="mini-score"></span> ${b('그만하기', 'mini-exit')}</div>`;
   const hints = {school:'친구를 바꿔 가며 칠판·그림책·종을 눌러 좋아하는 활동을 찾아보세요.',
     living: '보늬의 몸을 잡아 소파 위에 놓아 보세요.',
-    kitchen: '냉장고 오른쪽 손잡이를 오른쪽으로 당겨요.',
+    kitchen: '냉장고 문을 눌러 열고 닫아요. 선반의 음식을 친구에게 건네 보세요.',
     wardrobe: '옷을 몸에 가져가고, 얼굴을 밀어 돌려 보세요.',
     bedroom: '친구를 침대로 옮긴 뒤 이불을 덮어 주세요.',
     garden: '씨앗을 화단에 옮기고 물을 주세요.',
@@ -242,7 +242,7 @@ const form = (action, html, label = '저장') =>
 function settings() {
   if (!parent)
     return panel(
-      '부모 설정',
+      '부모 설정 · 동화책 집 5.0',
       form(
         'pin',
         row(field('PIN', 'password', '', 'inputmode="numeric" required')),
@@ -254,7 +254,7 @@ function settings() {
     g = settingGroup.split('-').at(-1);
   const list = prefix ? s.weekend?.[g] : S.state[g];
   return panel(
-    '부모 설정',
+    '부모 설정 · 동화책 집 5.0',
     row(
       b('설정 잠그기', 'parent-close') +
         b('백업 저장', 'backup') +
@@ -545,7 +545,7 @@ const handlers = {
             .map((k) =>
               b(
                 {
-                  schoolseat:'학교 의자',sofa: '소파',
+                  schoolseat:'학교 의자',sofa: '소파 왼쪽',sofaRight: '소파 오른쪽',
                   tub: '욕조',
                   bed: '침대',
                   swing: '그네',
@@ -893,7 +893,6 @@ setInterval(() => {
   }
   updateHUD();
 }, 1500);
-if ('serviceWorker' in navigator)
-  navigator.serviceWorker.register('./service-worker.js').catch(() => {});
+
 
 export { studio };
