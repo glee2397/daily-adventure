@@ -1,0 +1,7 @@
+{
+  "automaticUpdateWithoutClosingTab": "PASS",
+  "offlineAfterUpdate": "PASS",
+  "caches": [
+    "momo-story-school-5.0.2"
+  ]
+}
