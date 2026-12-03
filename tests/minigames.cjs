@@ -44,7 +44,7 @@ const assert = require('node:assert/strict');
     process.env.MOMO_URL || 'http://localhost:8159/daily-adventure/'
   );
   const click = (name) => p.getByRole('button', { name, exact: true }).click();
-  await click('모모의 집');
+  await click('친구들의 집');
   for (const [i, name] of [
     '별 받기',
     '나비 잡기',

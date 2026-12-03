@@ -222,7 +222,7 @@ const assert = require('node:assert/strict'),
   }
   await room('wardrobe');
   await check('hair-edit', async () => {
-    await p.locator('[data-act=fit]').click();
+    await p.locator('[data-act=quick-look]').click();await p.locator('[data-full]').click();
     await p.getByText('헤어와 화장', { exact: true }).click();
     await p.locator('[data-fit=hair]').selectOption('wave');
     await p.locator('[data-fit=hairColor]').fill('#925f57');

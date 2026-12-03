@@ -1,0 +1,30 @@
+const assert=require('node:assert/strict');
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
+(async()=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_BINARY,args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+  const page=await browser.newPage({viewport:{width:1024,height:768},hasTouch:true,serviceWorkers:'block'});
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.addInitScript(()=>{
+    localStorage.setItem('dailyAdventure.v2',JSON.stringify({morning:[],evening:[],days:{},settings:{override:true}}));
+  });
+  await page.goto(process.env.MOMO_URL||'http://localhost:8159/daily-adventure/');
+  const tap=label=>page.getByRole('button',{name:label,exact:true}).tap();
+  await tap('친구들의 집');
+  await tap('꾸미기');
+  await page.locator('[data-color="#d7edbd"]').tap();
+  await page.locator('[data-set=uniform]').tap();
+  await page.locator('[data-close]').tap();
+  await page.evaluate(()=>{Phaser.Math.Between=(min,max)=>Math.round(min+(max-min)*.76)});
+  await tap('놀이');
+  await tap('별 받기');
+  await tap('시작');
+  await page.waitForSelector('#mini-score');
+  await page.touchscreen.tap(711,500);
+  await page.waitForFunction(()=>/^[1-9]/.test(document.querySelector('#mini-score')?.innerText));
+  await page.screenshot({path:'minigame-42.jpg',type:'jpeg'});
+  await tap('그만하기');
+  assert.ok(await page.getByRole('button',{name:'꾸미기',exact:true}).isVisible());
+  assert.deepEqual(errors,[]);
+  await browser.close();
+  console.log('Touch-steered star catch with customised friend and return to house passed.');
+})().catch(e=>{console.error(e);process.exit(1)});

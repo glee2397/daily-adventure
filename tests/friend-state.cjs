@@ -48,7 +48,7 @@ const fs = require('node:fs'),
   await action('room', 'wardrobe');
   await click('assist');
   await action('friend', 'blue');
-  await click('fit');
+  await click('quick-look');await p.locator('[data-full]').click();
   await p.locator('[data-edit=uniform]').click();
   await click('close');
   await action('room', 'kitchen');

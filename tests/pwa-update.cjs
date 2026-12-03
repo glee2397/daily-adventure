@@ -19,7 +19,7 @@ const project = path.resolve(__dirname, '..'),
     try {
       let data = fs.readFileSync(local);
       if (file.endsWith('service-worker.js'))
-        data = String(data).replace(/preview\.1/, 'preview.' + release);
+        data = String(data).replace(/4\.0\.0/, '4.0.'+release);
       if (ext === '.html')
         data = String(data).replace('<title>', '<title>v' + release + ' ');
       const mime = {
@@ -78,7 +78,7 @@ const project = path.resolve(__dirname, '..'),
   );
   assert.match(await p.title(), /^v2/);
   const caches = await p.evaluate(() => window.caches.keys());
-  assert.deepEqual(caches, ['momo-studio-3.0.0-preview.2']);
+  assert.deepEqual(caches, ['momo-story-school-4.0.2']);
   await ctx.setOffline(true);
   await p.reload();
   assert.match(await p.title(), /^v2/);
