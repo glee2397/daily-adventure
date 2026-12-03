@@ -35,3 +35,81 @@ body[data-view=house] #hud{top:max(18px,env(safe-area-inset-top));right:2%}
 #world[hidden]{display:block;visibility:hidden;pointer-events:none}
 .room-head{background:#fff3dcdd;border:1px solid #dec2a480;border-radius:1.25em;padding:.48em 1em;box-shadow:0 2px 0 #ac82643b}
 .room-head h1{color:#4e5141}.roomtabs{box-shadow:0 4px 0 #a57c6527}.roomtabs button[aria-current=true]{box-shadow:inset 0 -3px #38574b65}.friend-card{border:1px solid #d5bf9b;box-shadow:0 2px 0 #af886735}.room-side button{box-shadow:0 2px 0 #9b76523b}
+:root{--berry:#598568;--paper:#fffbed;color:#48463e;background:#f3f0d9}
+button{border:1.5px solid #9e947d;color:#514d41}
+.panel,dialog,#quick-look{background:#fffced;border:2px solid #918c76;border-radius:22px;box-shadow:0 5px 0 #88795c38,0 14px 34px #564e3524}
+.panel h1,dialog h2,.room-head h1{font-family:ui-rounded,"Apple SD Gothic Neo",sans-serif;letter-spacing:-.06em;font-weight:900}
+.room-head,.friend-card,#progress{background:#fffbe8;border:1.5px solid #aaa48b;box-shadow:0 3px 0 #685b4824}
+.roomtabs,#nav{background:#fffbeceF;border:2px solid #9b9981;box-shadow:0 3px 0 #8d876840}
+.roomtabs button[aria-current=true],#nav button[aria-current=true],button.primary{background:#668b68}
+.room-side{max-width:94%;flex-wrap:wrap;justify-content:flex-end}.room-side button{border-radius:14px;background:#fff8dd;font-size:.88em}
+.quest,.item-list article{background:#fffbea;border:1.5px solid #aca48a;box-shadow:0 3px 0 #a7a08766}
+.invite-list{display:grid;grid-template-columns:repeat(3,minmax(78px,1fr));gap:9px}.invite-list button{background:#faf0d9;border-radius:16px;display:grid;justify-items:center;padding:.3em .65em .65em}.invite-list img{width:72px;height:76px;object-fit:contain}.invite-list small{color:#57725a}.invite-list button:disabled{filter:grayscale(.7)}
+#quick-look{position:absolute;z-index:5;right:max(12px,env(safe-area-inset-right));top:16%;width:min(260px,44vw);padding:12px;font-size:13px;max-height:62dvh;overflow:auto}
+#quick-look header{display:flex;justify-content:space-between;align-items:center}#quick-look header button{min-height:30px}#quick-look label{display:block;margin:10px 0 5px;font-weight:750}.choices,.swatches{display:flex;flex-wrap:wrap;gap:4px}.choices button{font-size:12px;min-height:32px;padding:.35em .6em}.swatches button,.swatches input{width:28px;height:28px;min-height:28px;padding:0;border-radius:50%;background:var(--paint);border:1.5px solid #94876e}#quick-look [aria-pressed=true]{box-shadow:inset 0 0 0 2px #53775a}
+@media(orientation:portrait){.roomtabs{overflow-x:auto;justify-content:flex-start}.roomtabs button{flex:1 0 auto}.room-side{left:3%;right:3%;justify-content:center}.friend-card{bottom:24%}.status{bottom:19%}#quick-look{top:auto;bottom:9%;left:4%;width:92%;max-height:34dvh}.room-head{max-width:55vw}}
+
+/* Keep care and secondary actions within reach without covering the playfield. */
+body[data-view=mini] #clock, body[data-view=mini] #lighting { visibility: hidden; }
+body[data-view=mini] .room-info {
+  top: max(14px, env(safe-area-inset-top));
+  left: 2.5%;
+  background: #fff9e6;
+  color: #4b5445;
+  border: 1.5px solid #a49a80;
+  box-shadow: 0 3px 0 #8d876835;
+}
+body[data-view=mini] .room-info button { margin-inline-start: .35em; }
+details.friend-card, .room-extras {
+  margin: 0;
+  pointer-events: auto;
+  background: #fff9e6;
+  color: #4e5744;
+  border: 1.5px solid #a49a80;
+  border-radius: 14px;
+}
+details.friend-card { display: block; bottom: 10%; }
+.friend-card .status {
+  position: static;
+  max-width: min(230px, 75vw);
+  padding-top: .45em;
+}
+.friend-card summary, .room-extras summary {
+  min-height: 35px;
+  line-height: 35px;
+  white-space: nowrap;
+  font-size: .86em;
+}
+.room-extras { position: relative; padding: 0 .6em; }
+.room-extras div {
+  display: grid;
+  gap: .25em;
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + .4em);
+  background: #fff9e6;
+  border-radius: 14px;
+  padding: .35em;
+  white-space: nowrap;
+}
+#school-progress {
+  position: absolute;
+  left: 2.5%;
+  bottom: 16%;
+  padding: .26em .55em;
+  color: #405143;
+  background: #fff9e6;
+  border-radius: .65em;
+  font-size: .76em;
+}
+body[data-view=house] .room-head small { display: none; }
+@media (orientation: portrait) {
+  details.friend-card { bottom: 16%; }
+  #school-progress { bottom: 22%; }
+  .room-extras summary { min-height: 36px; }
+}
+@media (max-height: 470px) and (orientation: landscape) {
+  details.friend-card { bottom: 17%; }
+  #school-progress { bottom: 27%; }
+}
+body[data-view=mini] #mini-score { font-weight: 750; white-space: nowrap; }
