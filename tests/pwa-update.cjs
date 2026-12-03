@@ -19,7 +19,7 @@ const project = path.resolve(__dirname, '..'),
     try {
       let data = fs.readFileSync(local);
       if (file.endsWith('service-worker.js'))
-        data = String(data).replace(/4\.0\.0/, '4.0.'+release);
+        data = String(data).replace(/5\.0\.0/, '5.0.'+release);
       if (ext === '.html')
         data = String(data).replace('<title>', '<title>v' + release + ' ');
       const mime = {
@@ -40,7 +40,7 @@ const project = path.resolve(__dirname, '..'),
       res.writeHead(404).end();
     }
   });
-  await new Promise((r) => server.listen(8180, '127.0.0.1', r));
+  await new Promise((r) => server.listen(8187, '127.0.0.1', r));
   const b = await chromium.launch({
     executablePath: process.env.CHROMIUM_BINARY,
     args: [
@@ -50,7 +50,7 @@ const project = path.resolve(__dirname, '..'),
     ]
   });
   const ctx = await b.newContext({ viewport: { width: 480, height: 310 } });
-  const url = 'http://127.0.0.1:8180' + prefix;
+  const url = 'http://127.0.0.1:8187' + prefix;
   let p = await ctx.newPage();
   await p.goto(url);
   await p.evaluate(() => navigator.serviceWorker.ready);
@@ -65,20 +65,9 @@ const project = path.resolve(__dirname, '..'),
     const reg = await navigator.serviceWorker.getRegistration();
     await reg.update();
   });
-  await p.waitForFunction(
-    async () => !!(await navigator.serviceWorker.getRegistration()).waiting
-  );
-  await p.reload();
-  assert.match(await p.title(), /^v1/);
-  await p.close();
-  p = await ctx.newPage();
-  await p.goto(url);
-  await p.waitForFunction(
-    async () => !(await navigator.serviceWorker.getRegistration()).waiting
-  );
-  assert.match(await p.title(), /^v2/);
+  await p.waitForFunction(() => document.title.startsWith('v2'), null, {timeout: 30000});
   const caches = await p.evaluate(() => window.caches.keys());
-  assert.deepEqual(caches, ['momo-story-school-4.0.2']);
+  assert.deepEqual(caches, ['momo-story-school-5.0.2']);
   await ctx.setOffline(true);
   await p.reload();
   assert.match(await p.title(), /^v2/);
@@ -86,9 +75,7 @@ const project = path.resolve(__dirname, '..'),
     'evidence/pwa.json',
     JSON.stringify(
       {
-        waiting: 'PASS',
-        previousPageCoherent: 'PASS',
-        activationAfterAllTabsClose: 'PASS',
+        automaticUpdateWithoutClosingTab: 'PASS',
         offlineAfterUpdate: 'PASS',
         caches
       },

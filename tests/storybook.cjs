@@ -1,0 +1,61 @@
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+(async () => {
+  const browser = await chromium.launch({executablePath:process.env.CHROMIUM_BINARY,
+    args:['--no-sandbox','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+  const page = await browser.newPage({viewport:{width:1170,height:780},hasTouch:true,isMobile:true,serviceWorkers:'block'});
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.addInitScript(()=>{if (!localStorage.length) localStorage.setItem('dailyAdventure.v2',JSON.stringify({morning:[],evening:[],days:{},settings:{override:true}}));});
+  await page.goto(process.env.MOMO_URL || 'http://localhost:8159/daily-adventure/');
+  await page.evaluate(async()=>{window.testStudio=(await import('./js/app.js')).studio;window.testThree=await import('./js/three-0.160.0.js')});
+  const click=name=>page.getByRole('button',{name,exact:true}).tap();
+  const room=async name=>{await click(name);if(await page.locator('.hint').count()) await page.locator('.hint').tap()};
+  const dot=(id,local)=>page.evaluate(([id,local])=>window.testStudio.point(id,local),[id,local]);
+  const tap=async(id,v)=>{const p=await dot(id,v);await page.touchscreen.tap(p.x,p.y)};
+  const cdp=await page.context().newCDPSession(page);
+  const touch=(type,p)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:p?[{x:p.x,y:p.y,id:1}]:[]});
+  async function drag(a,b){await touch('touchStart',a);for(let i=1;i<=6;i++)await touch('touchMove',{x:a.x+(b.x-a.x)*i/6,y:a.y+(b.y-a.y)*i/6})}
+  const check=fn=>page.waitForFunction(fn,null,{timeout:20000});
+  fs.mkdirSync('evidence',{recursive:true});
+  const shot=name=>page.screenshot({path:'evidence/'+name+'.jpg',type:'jpeg'});
+  await click('친구들의 집');await room('주방');
+  await tap('door',[1.1,.12,.19]);
+  await check(()=>Object.values(testStudio.room.nodes).filter(n=>n.visible&&n.userData.provision).length===6 && testStudio.room.nodes.door.rotation.y < -2);
+  await shot('pantry-open');
+  await tap('orange',[0,0,.105]);await tap('cream',[0,1.18,.45]);
+  await check(()=>testStudio.friends.cream.data.stats[0]===89);
+  const opened=await dot('door',[.85,.08,-.13]);
+  await drag(opened,{x:opened.x+155,y:opened.y});await touch('touchEnd');
+  await check(()=>testStudio.room.nodes.door.rotation.y===0);
+  await shot('pantry-closed');
+  const jug=await dot('pitcher',[0,.23,.15]);
+  await drag(jug,{x:jug.x-45,y:718});
+  const bottom=await page.evaluate(()=>new testThree.Box3().setFromObject(testStudio.room.nodes.pitcher).min.y);
+  assert.ok(bottom>=.20, String(bottom));await touch('touchCancel');
+  await room('거실');await click('친구 부르기');await page.locator('[data-invite=moss]').tap();
+  await check(()=>!testStudio.friends.moss.walk);
+  for (const [id,x,seat] of [['cream',-.63,'sofa'],['moss',.66,'sofaRight']]) {
+    const a=await dot(id,[0,.73,.35]);
+    await drag(a,await dot('sofa',[x,.72,.22]));
+    assert.ok(await page.evaluate(id=>testStudio.friends[id].root.position.y>=.42,id));
+    await touch('touchEnd');
+    assert.equal(await page.evaluate(id=>testStudio.friends[id].pose,id),seat);
+  }
+  await shot('sofa-pair');
+  await room('욕실');
+  await drag(await dot('cream',[0,.72,.35]),await dot('tub',[0,.61,.40]));await touch('touchEnd');
+  assert.equal(await page.evaluate(()=>testStudio.friends.cream.pose),'tub');
+  const cheek=await dot('cream',[-.25,1.02,.44]);
+  await drag(await dot('soap',[0,0,.09]),cheek);
+  await touch('touchMove',{x:cheek.x+38,y:cheek.y-12});
+  const foam=await page.evaluate(()=>({trail:testStudio.effects.filter(e=>e.kind!=='drop').length,attached:testStudio.friends.cream.dirt?.length||0}));
+  assert.ok(foam.trail>0 && foam.attached>0, JSON.stringify(foam));await shot('soap-trail');await touch('touchEnd');
+  const before=await page.evaluate(()=>visualViewport.scale);
+  await page.touchscreen.tap(700,545);await page.touchscreen.tap(700,545);
+  assert.equal(await page.evaluate(()=>visualViewport.scale),before);
+  assert.deepEqual(errors,[]);
+  console.log({foods:6,closed:true,bottom,sofaSeats:2,foam,doubleTapScale:before});
+  await browser.close();
+})().catch(e=>{console.error(e);process.exit(1)});
