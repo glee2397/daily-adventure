@@ -469,12 +469,14 @@ export function animate(f, t) {
   const stride = t * (id === 'gold' ? 9 : id === 'blue' ? 5.8 : 7);
   const wave = Math.sin(t * (2.6 + phase * 0.24) + phase),
     active = t < f.until ? f.action : '',
-    seat = ['sofa', 'swing', 'tub', 'toilet','schoolseat'].includes(f.pose),
+    seat = ['sofa', 'sofaRight', 'swing', 'tub', 'toilet','schoolseat'].includes(f.pose),
     sleep = f.pose === 'bed',
     held = f.pose === 'lift',
     walk = !!f.walk;
+  const landing = active === 'land' ? Math.min(1, (f.until - t) / 1.15) : 0;
+  body.scale.set(1 + landing*.055, 1 - landing*.061, 1 + landing*.038);
   body.position.y =
-    (sleep ? 0.18 : seat ? -0.11 : 0) +
+    (sleep ? 0.18 : seat ? -0.095 : 0) +
     wave * expression.bob +
     (active === 'schoolHop' && !seat && !sleep && !held ? Math.abs(Math.sin(t * 11)) * 0.19 : 0) +
     (walk ? Math.abs(Math.sin(stride)) * (silhouettes[id] || visitorSilhouette).lift : 0);
@@ -522,7 +524,7 @@ export function animate(f, t) {
                     : wave * 0.06;
     arms[i].rotation.z = k * (held ? 0.68 : f.held ? -0.46 : 0.085);
     legs[i].rotation.x = seat
-      ? -0.92
+      ? (f.pose.startsWith('sofa') ? -1.43 : -1.18)
       : held
         ? 0.26 + wave * k * 0.21
         : walk

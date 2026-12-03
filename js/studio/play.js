@@ -1,3 +1,4 @@
+import { ground, doorOpen, fridgeDrag, fridgeTarget, itemSupport, floorSpot } from './handling.js';
 import { T, group, oval, box, loop, release } from './forms.js';
 import { buildRoom } from './rooms.js';
 import { friend, animate, sets, names } from './friends.js';
@@ -125,21 +126,21 @@ export class Studio {
       key === 'forest'
         ? [state.selected]
         : visibleFriends();
-    const spots = {
-      cream: [0, 0.63],
-      blue: ['living','school'].includes(key) ? [-1.48, 0.84] : [-0.93, -1.5],
-      gold: ['living','school'].includes(key) ? [1.23, 0.79] : [0.9, -1.44]
-    };
+    const spots = [[0, .98], [-1.65, 1.18], [1.65, 1.18]];
     for (const id of ids) {
       const data = state.friends[id],
         f = friend(this.root, id, data);
       this.friends[id] = f;
       const s = data.spots?.[key];
-      const [x, z] = spots[Object.keys(spots)[ids.indexOf(id)]];
-      f.root.position.set(s?.x ?? (key === 'forest' ? 0 : x), 0.11, s?.z ?? z);
+      const [x, z] = spots[ids.indexOf(id)];
+      const initial = V(s?.x ?? x, ground, s?.z ?? z);
+      const placed = this.room.seats[s?.seat] ? initial : this.openFloor(initial, f);
+      f.root.position.copy(placed || V(x, ground, z));
       f.angle = s?.angle || 0;
       f.root.rotation.y = f.angle;
-      if (s?.seat && this.room.seats[s.seat]) this.sit(f, s.seat, false);
+      if (s?.seat && this.room.seats[s.seat] && !this.sit(f, s.seat, false)) {
+        f.root.position.copy(this.openFloor(initial, f) || V(x, ground, z));
+      }
       f.shadow = oval(
         this.root,
         0xb79c7f,
@@ -151,9 +152,11 @@ export class Studio {
         0.22
       );
       if (key !== 'forest' && !data.introduced) {
-        const dest = f.root.position.clone();
-        f.root.position.x += 3;
-        f.walk = { dest };
+        if (f.pose === 'stand') {
+          const dest = f.root.position.clone();
+          f.root.position.z += .65;
+          f.walk = { dest };
+        }
         data.introduced = true;
         this.notice(names[id] + ' 친구가 찾아왔어요');
         save();
@@ -166,6 +169,9 @@ export class Studio {
     this.seatRing.rotation.x = -Math.PI / 2;
     this.seatRing.userData.fx = true;
     this.seatRing.visible = false;
+    this.carryShadow = oval(this.root, 0xb79880, 0, ground, 0, .27, .009, .17);
+    this.carryShadow.userData.fx = true;
+    this.carryShadow.visible = false;
     this.host.hidden = false;
     this.resize();
     if (!this.running) {
@@ -317,6 +323,7 @@ export class Studio {
       this.camera.getWorldDirection(V()),
       point || base
     );
+    if (hit.id === 'door') delete n.userData.goal;
     this.drag = {
       ...hit,
       n,
@@ -372,18 +379,41 @@ export class Studio {
     );
   }
 
+  openFloor(position, friend) {
+    return floorSpot(position, friend, Object.values(this.friends), this.room.obstacles);
+  }
+  seatOccupied(id, friend) {
+    return Object.values(this.friends).some(other => other !== friend && other.pose === id);
+  }
+  sofaSeat(worldPoint, friend) {
+    const ordered = ['sofa', 'sofaRight'].sort((a, b) =>
+      Math.abs(this.room.seats[a].x - worldPoint.x) - Math.abs(this.room.seats[b].x - worldPoint.x)
+    );
+    return ordered.find(id => !this.seatOccupied(id, friend));
+  }
   seatAt(e, d) {
-    const h = this.pick(d.n).tag?.userData.hit?.id;
-    if (this.room.seats[h]) return h;
-    for (const [id, v] of Object.entries(this.room.seats)) {
-      const p = this.project(v);
-      if (
-        Math.hypot(e.clientX - p.x, e.clientY - p.y) <
-        this.host.clientHeight * 0.09
-      )
-        return id;
+    const hit = this.pick(d.n);
+    const id = hit.tag?.name;
+    if (id === 'sofa') return this.sofaSeat(hit.point, d.f);
+    if (this.room.seats[id] && !this.seatOccupied(id, d.f)) return id;
+    const distance = (anchor) => {
+      const p = this.project(anchor);
+      return Math.hypot(e.clientX - p.x, e.clientY - p.y);
+    };
+    return Object.keys(this.room.seats)
+      .filter(key => !this.seatOccupied(key, d.f) && distance(this.room.seats[key]) < this.host.clientHeight * .064)
+      .sort((a,b) => distance(this.room.seats[a]) - distance(this.room.seats[b]))[0];
+  }
+  fridgeFood() {
+    if (!this.room.nodes.door) return;
+    const open = this.room.nodes.door.rotation.y < -.55;
+    for (const food of Object.values(this.room.nodes)) {
+      if (food.userData.provision) food.visible = open && !food.userData.eaten;
     }
-    return '';
+  }
+  operateFridge(door, drag) {
+    door.userData.goal = fridgeTarget(drag.rot.y, door.rotation.y, drag.moved);
+    tone(door.userData.goal === doorOpen ? 1 : 0, .04);
   }
   move(e) {
     const d = this.drag;
@@ -415,8 +445,8 @@ export class Studio {
     } else if (['schoolbell','schoolseat','chalkboard','globe','schoolbook'].includes(id)) {
       if(id==='globe')n.userData.sphere.rotation.y=dx*.022;
     } else if (id === 'door') {
-      n.rotation.y = clamp(d.rot.y - Math.max(dx, -dy) * 0.018, -2.35, 0);
-      this.room.nodes.berry.visible = n.rotation.y < -0.78;
+      n.rotation.y = fridgeDrag(d.rot.y, dx, dy);
+      this.fridgeFood();
     } else if (id === 'lid') {
       n.rotation.x = clamp(d.rot.x - dy * 0.023, 0, 1.75);
       this.room.nodes.bear.visible =
@@ -451,7 +481,10 @@ export class Studio {
       if (d.kind === 'friend') {
         f.walk = null;
         f.pose = 'lift';
-        dest.y = Math.max(0.35, dest.y + 0.17);
+        dest.y = clamp(dest.y + .24, ground + .32, 2.25);
+        f.root.rotation.y = clamp((e.clientX - d.lastX) * .012, -.25, .25);
+        dest.x = clamp(dest.x, -3.25, 3.25);
+        dest.z = clamp(dest.z, -1.25, 2.05);
         f.root.position.copy(dest);
         d.seat = this.seatAt(e, d);
         this.seatRing.visible = !!d.seat;
@@ -459,6 +492,8 @@ export class Studio {
         if (d.seat) f.shadow.position.copy(this.room.seats[d.seat]).y = 0.107;
       } else {
         if (n.parent !== this.root) this.root.attach(n);
+        dest.x = clamp(dest.x, -3.36, 3.36);
+        dest.z = clamp(dest.z, -1.5, 2.05);
         n.position.copy(dest);
         if (id === 'ball') delete n.userData.roll;
         if (id === 'bear' && n.userData.owner) {
@@ -502,12 +537,23 @@ export class Studio {
             }
           }
         }
-        if (['soap', 'shower', 'towel', 'dryer', 'brush'].includes(id)) {
-          const t = this.target(e, [0, 0.88, 0.18], 0.64);
-          if (t && Math.hypot(e.clientX - d.lastX, e.clientY - d.lastY) > 1) {
-            const loc = t.root.worldToLocal(this.pos(e, d.plane));
-            this.wash(t, id, loc);
-            d.washed = t;
+        itemSupport(this.root, n, n.position, .14);
+        this.carryShadow.visible = true;
+        this.carryShadow.position.set(n.position.x, ground + .006, n.position.z);
+        if (id === 'soap') this.soapTrail(d, n);
+        if (['soap', 'shower', 'towel', 'dryer', 'brush'].includes(id) &&
+            Math.hypot(e.clientX - d.lastX, e.clientY - d.lastY) > 1) {
+          const hit = this.pick(n);
+          const tag = hit.tag?.userData.hit;
+          const onFriend = tag && (tag.kind === 'head' || tag.kind === 'friend');
+          const target = onFriend ? this.friends[tag.id] : this.target(e, [0, .88, .18], .64);
+          if (target) {
+            const anchor = onFriend && tag.kind === 'head' ? target.head : target.body;
+            const surface = onFriend ? hit.point.clone() : this.pos(e, d.plane);
+            if (surface) {
+              this.wash(target, id, anchor, surface, onFriend);
+              d.washed = target;
+            }
           }
         }
         if (
@@ -543,31 +589,44 @@ export class Studio {
       rim.y - sp.y < unit * 0.96
     );
   }
-  wash(f, id, loc) {
-    f.dirt ??= [];
-    loc.x = clamp(loc.x, -0.4, 0.4);
-    loc.y = clamp(loc.y, 0.35, 1.53);
-    loc.z = 0.4;
-    if (id === 'soap' && f.dirt.length < 22) {
-      const n = oval(
-        f.body,
-        0xfff6de,
-        loc.x,
-        loc.y,
-        loc.z,
-        0.058,
-        0.058,
-        0.052
-      );
-      f.dirt.push(n);
+  soapTrail(d, soap) {
+    const tip = soap.position.clone().add(V(0, .095, .04));
+    const start = d.soapTrail || tip;
+    const distance = start.distanceTo(tip);
+    if (d.soapTrail && distance < .072) return;
+    const steps = Math.min(8, Math.max(1, Math.ceil(distance / .085)));
+    for (let i = 1; i <= steps; i++) {
+      const point = start.clone().lerp(tip, i / steps);
+      const side = i % 2 ? -.06 : .06;
+      this.particle(point.add(V(side, .04, .025)), 0xfffbef, 'foam');
+      this.particle(point.add(V(-side, .045, 0)), 0xaedee6, 'bubble');
     }
-    if (id === 'shower' || id === 'towel' || id === 'dryer')
-      f.dirt = f.dirt.filter((n) => {
-        if (n.position.distanceTo(loc) > 0.28) return true;
-        f.body.remove(n);
+    d.soapTrail = tip;
+  }
+  wash(f, id, anchor, surface, touchedMesh) {
+    f.dirt ??= [];
+    const loc = anchor.worldToLocal(surface.clone());
+    if (!touchedMesh) {
+      loc.x = clamp(loc.x, -.42, .42);
+      loc.y = clamp(loc.y, .35, 1.05);
+      loc.z = .38;
+    }
+    loc.z += .047;
+    if (id === 'soap') {
+      if (!f.dirt.some(foam => foam.parent === anchor && foam.position.distanceTo(loc) < .09)) {
+        if (f.dirt.length >= 34) f.dirt.shift().removeFromParent();
+        const bubble = oval(anchor, 0xfff9e6, loc.x, loc.y, loc.z, .070, .06, .052);
+        bubble.userData.fx = true;
+        f.dirt.push(bubble);
+      }
+    } else if (['shower', 'towel', 'dryer'].includes(id)) {
+      f.dirt = f.dirt.filter(bubble => {
+        if (bubble.getWorldPosition(V()).distanceTo(surface) > .33) return true;
+        bubble.removeFromParent();
         return false;
       });
-    this.react(f, 'pet');
+    }
+    this.react(f, 'wash');
   }
   restoreNode(d) {
     if (!d.n) return;
@@ -590,12 +649,13 @@ export class Studio {
     if (d.id === 'lid')
       this.room.nodes.bear.visible =
         d.n.rotation.x > 0.55 || !!this.room.nodes.bear.userData.owner;
-    if (d.id === 'door') this.room.nodes.berry.visible = d.n.rotation.y < -0.78;
+    if (d.id === 'door') this.fridgeFood();
     if (d.paint) this.rebuild(d.paint.target.id);
     this.free(d);
   }
   free(d) {
     if (this.seatRing) this.seatRing.visible = false;
+    if (this.carryShadow) this.carryShadow.visible = false;
     const c = this.render.domElement;
     if (c.hasPointerCapture(d.pid)) c.releasePointerCapture(d.pid);
   }
@@ -623,25 +683,23 @@ export class Studio {
     save();
   }
   sit(f, id, reward = true) {
-    const v = this.room.seats[id];
-    f.root.position.copy(v);
+    if (id === 'sofa' && this.seatOccupied(id, f) && !this.seatOccupied('sofaRight', f))
+      id = 'sofaRight';
+    if (!this.room.seats[id] || this.seatOccupied(id, f)) {
+      if (reward) this.notice('이 자리는 친구가 앉아 있어요.');
+      return false;
+    }
+    f.root.position.copy(this.room.seats[id]);
+    const changed = f.pose !== id;
     f.pose = id;
+    f.walk = null;
     f.root.rotation.y = id === 'bed' ? -0.76 : 0;
-    if (id === 'bed') f.data.sleep = true;
+    f.data.sleep = id === 'bed';
     if (reward) {
-      for (const other of Object.values(this.friends)) {
-        if (other === f || other.pose !== id) continue;
-        other.pose = 'stand';
-        other.root.position.set(
-          clamp(v.x + 1.32, -2.9, 2.9),
-          0.11,
-          Math.min(1.65, v.z + 1.24)
-        );
-        this.persist(other);
-      }
-      this.care(f, id === 'bed' ? 4 : id === 'toilet' ? 5 : 2, 5);
+      if (changed) this.care(f, id === 'bed' ? 4 : id === 'toilet' ? 5 : 2, 5);
       this.persist(f);
     }
+    return true;
   }
   up(e) {
     const d = this.drag;
@@ -666,7 +724,7 @@ export class Studio {
         return;
       }
       if(f && ['head','friend'].includes(d.kind)){
-        if(['berry','snack','cup'].includes(selectedItem.name) && this.mouthAt(e)!==f){this.notice('입 가까이를 톡 눌러 주세요');this.pendingItem=selectedItem;return}
+        if((selectedItem.userData.provision || ['snack','cup'].includes(selectedItem.name)) && this.mouthAt(e)!==f){this.notice('입 가까이를 톡 눌러 주세요');this.pendingItem=selectedItem;return}
         this.drag={...d,kind:'object',id:selectedItem.name,n:selectedItem,f:null,moved:true,parent:selectedItem.parent,local:selectedItem.position.clone(),rot:selectedItem.rotation.clone()};
         return this.up(e);
       }
@@ -676,8 +734,13 @@ export class Studio {
         const p = this.pos(e, new T.Plane(V(0, 1, 0), -0.11)),
           f = this.current();
         if (p && p.z > -0.7 && p.z < 2.6) {
-          f.pose = 'stand';
-          f.walk = { dest: V(clamp(p.x, -3, 3), 0.11, clamp(p.z, -0.7, 1.95)) };
+          const dest = this.openFloor(p, f);
+          if (dest) {
+            f.root.position.copy(this.openFloor(f.root.position, f) || dest);
+            f.pose = 'stand';
+            f.data.sleep = false;
+            f.walk = { dest, save: true };
+          }
         }
       }
       return;
@@ -704,16 +767,26 @@ export class Studio {
         if (seat) this.sit(f, seat);
         else {
           const p = this.pos(e, new T.Plane(V(0, 1, 0), -0.11));
-          f.root.position.set(
-            clamp(p.x, -3.1, 3.1),
-            0.11,
-            clamp(p.z, -1.2, 1.9)
-          );
-          f.pose = 'stand';
-          f.data.sleep = false;
-          this.persist(f);
+          const dest = p && this.openFloor(p, f);
+          if (dest) {
+            f.root.position.copy(dest);
+            f.pose = 'stand';
+            f.data.sleep = false;
+            f.root.rotation.y = f.angle;
+            this.react(f, 'land');
+            this.particle(dest.clone().add(V(.31, .06, .12)), 0xffe0a4, 'foam');
+            this.persist(f);
+          } else {
+            this.restoreNode(d);
+            f.pose = d.pose;
+          }
         }
       }
+      return;
+    }
+    if (id === 'door' || id === 'fridge') {
+      this.operateFridge(this.room.nodes.door, id === 'door' ? d :
+        { rot: this.room.nodes.door.rotation, moved: false });
       return;
     }
     if (id === 'page' && d.moved) {
@@ -820,7 +893,7 @@ export class Studio {
     }
     if (!d.moved) {
       if(id==='lid'){n.rotation.x=n.rotation.x>.55?0:1.58;this.room.nodes.bear.visible=n.rotation.x>.55||!!this.room.nodes.bear.userData.owner;tone(1);return}
-      if(id==='door'){n.rotation.y=n.rotation.y<-.78?0:-2.25;this.room.nodes.berry.visible=n.rotation.y<-.78;tone(1);return}
+      if (id === 'sofa') { this.sit(this.current(), this.sofaSeat(this.pick().point || d.base, this.current()) || 'sofa'); return; }
       if(id==='page'){n.rotation.z=n.rotation.z>1?0:2.85;tone(2);return}
       if(this.room.seats[id]){this.sit(this.current(),id);return}
       if(sets[id]){Object.assign(this.current().data.look,sets[id]);this.rebuild(state.selected);save();tone(1);return}
@@ -830,11 +903,11 @@ export class Studio {
         save();
         tone(1);
       }
-      if(['berry','snack','cup','bear','pitcher','wand'].includes(id)){
+      if(n.userData.provision || ['snack','cup','bear','pitcher','wand'].includes(id)){
         if(id==='cup'&&this.water<.65){this.notice('물병을 누른 뒤 컵을 눌러 주세요');return}
         if(id==='bear'&&n.userData.owner){this.friends[n.userData.owner].held=null;delete n.userData.owner;this.room.moving.attach(n);n.position.copy(n.userData.home);return}
         this.pendingItem=n;tone(0);
-        this.notice(id==='pitcher'?'물을 받을 컵을 눌러 주세요':['berry','snack','cup'].includes(id)?'친구의 입을 눌러 주세요':'건네줄 친구를 눌러 주세요');
+        this.notice(id==='pitcher'?'물을 받을 컵을 눌러 주세요':(n.userData.provision || ['snack','cup'].includes(id))?'친구의 입을 눌러 주세요':'건네줄 친구를 눌러 주세요');
         return;
       }
       if (id === 'board') this.onCook?.();
@@ -858,16 +931,26 @@ export class Studio {
         keep = true;
       }
     }
-    if ((id === 'berry' || id === 'snack') && mouth) {
-      this.react(mouth, 'eat');
-      this.care(mouth, 0, 12);
-      n.visible = false;
-      const currentRoom = this.room;
-      setTimeout(() => {
-        if (this.room === currentRoom && n.parent)
-          n.visible =
-            id === 'snack' || currentRoom.nodes.door.rotation.y < -0.78;
-      }, 1150);
+    if ((n.userData.provision || id === 'snack') && mouth) {
+      if (!n.userData.eaten) {
+        const portion = n.userData.provision;
+        this.react(mouth, 'eat');
+        this.care(mouth, 0, portion?.meal ?? 12);
+        this.notice(`${names[mouth.id]}가 ${portion?.label || '간식'}을 먹었어요.`);
+        for (const side of [-1, 1]) {
+          this.particle(mouth.head.localToWorld(V(side*.37,.10,.48)), 0xffc283, 'bubble');
+          this.particle(mouth.head.localToWorld(V(side*.48,.26,.42)), 0xfab6c4, 'bubble');
+        }
+        n.userData.eaten = true;
+        n.visible = false;
+        const room = this.room;
+        setTimeout(() => {
+          if (this.room !== room) return;
+          n.userData.eaten = false;
+          if (portion) this.fridgeFood();
+          else n.visible = true;
+        }, 850);
+      }
     }
     if (id === 'cup' && mouth && this.water >= 0.65) {
       this.water = 0;
@@ -1010,11 +1093,12 @@ export class Studio {
     }
     this.friends[id] = q;
   }
-  particle(p, c) {
-    if (this.effects.length > 25) return;
-    const n = oval(this.root, c, p.x, p.y, p.z, 0.033, 0.035, 0.033);
+  particle(p, c, kind = 'drop') {
+    if (this.effects.length >= 75) this.effects.shift().n.removeFromParent();
+    const size = kind === 'foam' ? .076 : kind === 'bubble' ? .046 : .033;
+    const n = oval(this.root, c, p.x, p.y, p.z, size, size, size);
     n.userData.fx = true;
-    this.effects.push({ n, age: 0 });
+    this.effects.push({ n, age: 0, kind });
   }
   loop(ms) {
     if (!this.running || this.host.hidden) return;
@@ -1027,8 +1111,15 @@ export class Studio {
     this.last = ms;
     for (const f of Object.values(this.friends)) {
       if (f.walk) {
-        f.root.position.lerp(f.walk.dest, Math.min(1, dt * 3));
-        if (f.root.position.distanceTo(f.walk.dest) < 0.026) f.walk = null;
+        const distance = f.root.position.distanceTo(f.walk.dest);
+        const step = Math.min(distance, dt * 1.6);
+        if (distance > step && distance > .035) {
+          f.root.position.lerp(f.walk.dest, step / distance);
+        } else {
+          f.root.position.copy(f.walk.dest);
+          if (f.walk.save) this.persist(f);
+          f.walk = null;
+        }
       }
       if (
         !f.walk &&
@@ -1108,19 +1199,32 @@ export class Studio {
       b.position.x = 1.43 + 0.32 * Math.sin(ms * 0.0014);
       for (const w of b.children) w.rotation.y = 0.58 * Math.sin(ms * 0.013);
     }
-    const {globe,schoolbell}=this.room.nodes;
+    const {door, globe, schoolbell}=this.room.nodes;
+    if (door?.userData.goal !== undefined && this.drag?.id !== 'door') {
+      const goal = door.userData.goal;
+      door.rotation.y = T.MathUtils.damp(door.rotation.y, goal, 17, dt);
+      if (Math.abs(goal - door.rotation.y) < .012) {
+        door.rotation.y = goal;
+        delete door.userData.goal;
+      }
+      this.fridgeFood();
+    }
     if(globe?.userData.spin){globe.userData.sphere.rotation.y+=globe.userData.spin*dt;globe.userData.spin=Math.max(0,globe.userData.spin-dt*1.6)}
     if(schoolbell?.userData.ring){schoolbell.userData.ring=Math.max(0,schoolbell.userData.ring-dt);schoolbell.userData.bell.rotation.z=Math.sin(ms*.025)*.55*schoolbell.userData.ring}
     if (this.room.nodes.swing) {
       this.room.nodes.swing.rotation.x = this.swing * Math.sin(ms / 435);
       this.swing *= Math.exp(-dt * 0.66);
     }
-    for (const a of this.effects) {
-      a.age += dt;
-      a.n.position.y -= dt * 0.34;
-      if (a.age > 0.53) this.root.remove(a.n);
-    }
-    this.effects = this.effects.filter((a) => a.age <= 0.53);
+    this.effects = this.effects.filter(effect => {
+      effect.age += dt;
+      const isWater = effect.kind === 'drop';
+      const life = isWater ? .53 : .82;
+      effect.n.position.y += dt * (isWater ? -.34 : .26);
+      if (!isWater) effect.n.scale.multiplyScalar(Math.exp(-dt * .66));
+      if (effect.age < life) return true;
+      effect.n.removeFromParent();
+      return false;
+    });
     if (ms - this.shadowAt > (this.drag ? 80 : 140)) {
       this.render.shadowMap.needsUpdate = true;
       this.shadowAt = ms;
