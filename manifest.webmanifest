@@ -1,12 +1,12 @@
 {
- "name":"하루의 모험 · 모모의 숲",
+ "name":"하루의 모험 · 새싹마을",
  "short_name":"하루의 모험",
  "id":"./",
  "start_url":"./",
  "scope":"./",
  "display":"standalone",
  "orientation":"any",
- "theme_color":"#282439",
- "background_color":"#282439",
+ "theme_color":"#f6eed5",
+ "background_color":"#f6eed5",
  "icons":[{"src":"./assets/icon-192.png","sizes":"192x192","type":"image/png"},{"src":"./assets/icon-512.png","sizes":"512x512","type":"image/png"}]
 }
