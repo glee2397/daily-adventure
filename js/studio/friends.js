@@ -1,6 +1,13 @@
-import { group, oval, box, loop, shell, line, bow, bloom } from './forms.js';
-export const names = { cream: '보늬', blue: '여울', gold: '해솔' };
-const fur = { cream: 0xffe3ba, blue: 0x7cb8b4, gold: 0xf6c65e };
+import { group, oval, lathe, box, loop, shell, line, bow, bloom } from './forms.js';
+export const names = { cream: '보늬', blue: '여울', gold: '해솔', moss:'풀콩', lilac:'포롱', coral:'자몽' };
+const fur = { cream: 0xffefd6, blue: 0xa4d1d0, gold: 0xffe198, moss:0xb9d58f, lilac:0xcfbde5, coral:0xf5b5a3 };
+const silhouettes = {
+  cream: { head: [1.10, 0.88, 1], belly: [0.49, 0.50, 0.39], lift: 0.052 },
+  blue: { head: [0.95, 0.92, 0.95], belly: [0.40, 0.55, 0.34], lift: 0.031 },
+  gold: { head: [0.86, 1.10, 0.98], belly: [0.48, 0.51, 0.36], lift: 0.119 }
+};
+const visitorSilhouette = { head: [1, 1, 1], belly: [0.46, 0.54, 0.375], lift: 0.063 };
+
 export function legacyLook(l = {}) {
   const style = l.style || 'none';
   return {
@@ -96,9 +103,11 @@ export function friend(p, id, data) {
     ears = [],
     cheeks = [];
   const l = data.look,
-    c = fur[id],
-    ink = 0x4b3936,
-    belly = oval(body, c, 0, 0.67, 0, 0.46, 0.54, 0.375);
+    c = /^#[a-f0-9]{6}$/i.test(l.furColor||'')?l.furColor:fur[id],
+    ink = 0x3d3030,
+    silhouette = silhouettes[id] || visitorSilhouette,
+    belly = oval(body, c, 0, 0.67, 0, ...silhouette.belly);
+  head.scale.set(...silhouette.head);
   root.userData.hit = { kind: 'friend', id };
   head.userData.hit = { kind: 'head', id };
   for (const k of [-1, 1]) {
@@ -109,41 +118,69 @@ export function friend(p, id, data) {
     arms.push(arm);
     oval(arm, c, k * 0.048, -0.17, 0.025, 0.132, 0.228, 0.137).rotation.z =
       k * 0.12;
-    const ear = group(
-      head,
-      k * (id === 'gold' ? 0.27 : 0.41),
-      id === 'gold' ? 0.48 : 0.38,
-      -0.07
-    );
+    const ear = group(head, k * 0.39, 0.39, -0.07);
     ears.push(ear);
-    ear.rotation.z = -k * (id === 'gold' ? 0.13 : 0.34);
-    oval(
-      ear,
-      c,
-      0,
-      0.09,
-      0,
-      id === 'gold' ? 0.115 : 0.16,
-      id === 'gold' ? 0.32 : id === 'blue' ? 0.22 : 0.14,
-      0.12
-    );
-    oval(
-      ear,
-      0xe8a699,
-      0,
-      0.12,
-      0.098,
-      id === 'gold' ? 0.058 : 0.09,
-      id === 'gold' ? 0.21 : 0.08,
-      0.031,
-      true
-    );
   }
+  const shape = l.shape || ({ moss: 'sprout', coral: 'floppy', lilac: 'feather' }[id]) || 'round';
+  const speciesEars = shape === 'round';
+  for (const [i, k] of [-1, 1].entries()) {
+    const ear = ears[i];
+    if (id === 'blue' && speciesEars) {
+      ear.position.set(k * 0.34, 0.39, -0.065);
+      ear.rotation.z = k * (i === 0 ? -0.40 : -0.20);
+      const catEar = lathe(ear, 0x559c9f, [[0, 0], [0.17, 0.025], [0.162, 0.095], [0.12, 0.22], [0.062, 0.31], [0.026, 0.335], [0, 0.342]]);
+      catEar.scale.z = 0.7;
+      oval(ear, 0xf1b5b3, 0, 0.149, 0.085, 0.073, 0.118, 0.025);
+    } else if (id === 'gold' && speciesEars) {
+      ear.position.set(k * 0.217, 0.42, -0.075);
+      ear.rotation.z = i === 0 ? 0.14 : -0.20;
+      oval(ear, c, 0, 0.21, 0, 0.113, 0.30, 0.098);
+      oval(ear, 0xe7a495, 0, 0.22, 0.084, 0.056, 0.213, 0.024);
+      if (i === 1) {
+        const tip = oval(ear, c, 0.061, 0.433, 0.013, 0.097, 0.132, 0.092);
+        tip.rotation.z = -0.69;
+      }
+    } else {
+      ear.rotation.z = -k * 0.34;
+      oval(ear, c, 0, 0.067, 0, 0.157, 0.137, 0.12);
+      oval(ear, 0xe8a699, 0, 0.088, 0.097, 0.084, 0.071, 0.03);
+    }
+  }
+  let tail;
+  if (id === 'blue') {
+    tail = group(body, 0.24, 0.43, -0.28);
+    line(tail, 0x559c9f, [[0, 0, 0], [0.19, 0.02, -0.12], [0.36, 0.14, -0.17], [0.41, 0.34, -0.13]], 0.087);
+    oval(tail, 0x559c9f, 0.41, 0.34, -0.13, 0.085, 0.084, 0.085);
+  }
+  if (id === 'gold') oval(body, 0xfff1c8, 0.30, 0.41, -0.29, 0.168, 0.145, 0.135);
+  if(shape==='sprout'){
+    for(const k of [-1,1])oval(head,0x659e71,k*.085,.54,.04,.08,.15,.044).rotation.z=-k*.67;
+  }else if(shape==='floppy'){
+    for(const [i,k] of [-1,1].entries()){ears[i].rotation.z=k*1.75;ears[i].scale.set(.95,1.55,1)}
+  }else if(shape==='feather'){
+    for(const k of [-1,0,1])oval(head,c,k*.112,.46,.03,.094,.153,.077).rotation.z=-k*.47;
+  }
+  if(id==='coral')for(const k of [-1,1])line(head,0x97685c,[[k*.34,.17,.32],[k*.29,.21,.349]],.015);
+  if(id==='lilac')for(const k of [-1,1])oval(body,0xe4d5ef,k*.41,.69,-.13,.17,.21,.093).rotation.z=k*.24;
+  if(id==='moss')bloom(body,0xffdfa1,.30,.80,.24,.6);
   oval(head, c, 0, 0, 0, 0.596, 0.506, 0.459);
+  if(id==='lilac'){
+    for(const k of [-1,1])oval(head,0xf6e7e6,k*.195,.063,.390,.134,.142,.062);
+    oval(head,0xe8a567,0,-.038,.468,.060,.054,.041);
+  }
+  if(id==='coral'){
+    oval(head,0xe49a84,-.208,.079,.389,.14,.129,.058);
+    oval(body,0xffe5c5,0,.66,.331,.22,.26,.061);
+    oval(body,c,.30,.55,-.30,.17,.11,.17).rotation.z=.48;
+  }
+  if(id==='moss'){
+    oval(body,0x82ac7a,0,.75,-.27,.38,.42,.22);
+    for(const k of [-1,1])oval(body,0xf7efb9,k*.15,.77,-.46,.076,.093,.033);
+  }
   for (const k of [-1, 1]) {
     oval(
       head,
-      id === 'blue' ? 0xd5e3cb : c,
+      id === 'blue' ? 0xf3f0de : c,
       k * 0.26,
       -0.092,
       0.25,
@@ -153,8 +190,8 @@ export function friend(p, id, data) {
     );
     const eye = group(head, k * 0.202, 0.045, 0.433);
     eyes.push(eye);
-    oval(eye, ink, 0, 0, 0, 0.049, 0.066, 0.026);
-    oval(eye, 0xfff4d7, -0.012, 0.016, 0.023, 0.012, 0.014, 0.008);
+    oval(eye, ink, 0, 0, 0, 0.042, id === 'blue' ? 0.044 : 0.048, 0.026);
+    oval(eye, 0xfff4d7, -0.01, 0.013, 0.023, 0.008, 0.009, 0.008);
     const q = oval(
       head,
       Number.parseInt(l.blush.slice(1), 16),
@@ -406,6 +443,7 @@ export function friend(p, id, data) {
     legs,
     eyes,
     ears,
+    tail,
     cheeks,
     mouth,
     hold,
@@ -417,20 +455,29 @@ export function friend(p, id, data) {
     angle: 0
   };
 }
+const expressions = {
+  cream: { blink: 4.2, blinkLength: .18, tilt: .035, bob: .018 },
+  blue: { blink: 5.1, blinkLength: .25, tilt: -.042, bob: .010 },
+  gold: { blink: 3.4, blinkLength: .12, tilt: .063, bob: .028 }
+};
+const visitorExpression = { blink: 4.1, blinkLength: .15, tilt: .022, bob: .014 };
+
 export function animate(f, t) {
   const { body, head, id, arms, legs, eyes, ears } = f,
     phase = id === 'gold' ? 2 : id === 'blue' ? 1 : 0;
+  const expression = expressions[id] || visitorExpression;
   const stride = t * (id === 'gold' ? 9 : id === 'blue' ? 5.8 : 7);
   const wave = Math.sin(t * (2.6 + phase * 0.24) + phase),
     active = t < f.until ? f.action : '',
-    seat = ['sofa', 'swing', 'tub', 'toilet'].includes(f.pose),
+    seat = ['sofa', 'swing', 'tub', 'toilet','schoolseat'].includes(f.pose),
     sleep = f.pose === 'bed',
     held = f.pose === 'lift',
     walk = !!f.walk;
   body.position.y =
     (sleep ? 0.18 : seat ? -0.11 : 0) +
-    wave * 0.014 +
-    (walk ? Math.abs(Math.sin(stride)) * 0.063 : 0);
+    wave * expression.bob +
+    (active === 'schoolHop' && !seat && !sleep && !held ? Math.abs(Math.sin(t * 11)) * 0.19 : 0) +
+    (walk ? Math.abs(Math.sin(stride)) * (silhouettes[id] || visitorSilhouette).lift : 0);
   const skirtMesh = f.skirt.children[0];
   if (skirtMesh?.morphTargetInfluences) {
     skirtMesh.morphTargetInfluences[0] = seat ? 1 : held ? 0.25 : 0;
@@ -443,17 +490,22 @@ export function animate(f, t) {
         ? wave * 0.06
         : 0;
   body.rotation.x = sleep ? -1.15 : seat ? (id === 'blue' ? -0.17 : -0.11) : 0;
-  head.rotation.z = active === 'pet' ? 0.17 + wave * 0.04 : wave * 0.022;
+  head.rotation.z = active === 'pet' ? 0.17 + wave * 0.04 : active === 'schoolRead' ? -0.17 : wave * expression.tilt;
   head.rotation.x =
     active === 'eat'
       ? 0.09 * Math.sin(t * 10)
       : active === 'stretch'
         ? -0.23
         : 0;
+  if (f.tail) f.tail.rotation.y = wave * (walk ? 0.18 : 0.27);
   head.rotation.y = f.gaze || Math.sin(t * 0.68 + phase) * 0.065;
   for (const [i, k] of [-1, 1].entries()) {
     arms[i].rotation.x =
-      active === 'bat' && i === 0
+      active === 'schoolDraw' && i === 1
+        ? -1.35 + Math.sin(t * 14) * 0.27
+        : active === 'schoolHop'
+          ? -0.85 + wave * 0.24
+          : active === 'bat' && i === 0
         ? -0.8
         : active === 'stretch'
           ? -2.3
@@ -477,8 +529,11 @@ export function animate(f, t) {
           ? -k * Math.sin(stride) * 0.63
           : 0;
     ears[i].rotation.x = Math.sin(t * 1.8 + phase) * 0.057;
-    eyes[i].scale.y =
-      sleep || active === 'pet' || (t + phase) % 4.1 < 0.15 ? 0.13 : 1;
+    const blink = (t + phase) % expression.blink < expression.blinkLength;
+    const closed = sleep || active === 'pet' || blink;
+    eyes[i].scale.y = closed ? .13 : active === 'schoolRead' ? .72 : active === 'surprise' ? 1.2 : 1;
+    eyes[i].scale.x = closed ? 1.14 : 1;
+
   }
   f.mouth.scale.y =
     active === 'sip'

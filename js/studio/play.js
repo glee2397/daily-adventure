@@ -1,7 +1,8 @@
 import { T, group, oval, box, loop, release } from './forms.js';
 import { buildRoom } from './rooms.js';
 import { friend, animate, sets, names } from './friends.js';
-import { state, save, unlocked } from '../state.js';
+import {chalkMark, schoolLesson} from './school.js';
+import { state, save, unlocked,visibleFriends } from '../state.js';
 import { tone } from '../audio.js';
 const clamp = T.MathUtils.clamp,
   V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
@@ -49,7 +50,7 @@ export class Studio {
       pointermove: (e) => this.move(e),
       pointerup: (e) => this.up(e),
       pointercancel: () => this.cancel(),
-      lostpointercapture: () => this.cancel()
+      lostpointercapture: () => {if(this.drag)this.cancel()}
     }))
       c.addEventListener(name, fn);
     addEventListener('blur', () => this.cancel());
@@ -62,6 +63,44 @@ export class Studio {
     this.frames = [];
     this.loop = this.loop.bind(this);
   }
+  miniPortrait(id) {
+    const stage = new T.Scene();
+    const f = friend(stage, id, state.friends[id]);
+    const light = new T.DirectionalLight(0xffede0, 2.15);
+    light.position.set(-3, 7, 4);
+    stage.add(new T.HemisphereLight(0xfff4da, 0xe3b6a2, 2), light);
+    const camera = new T.OrthographicCamera(-1.28, 1.28, 1.28, -1.28, 0.1, 30);
+    camera.position.set(0.36, 1.63, 5);
+    camera.lookAt(0, 1.16, 0);
+    const size = 256;
+    const target = new T.WebGLRenderTarget(size, size, { colorSpace: T.SRGBColorSpace });
+    const renderer = this.render;
+    const previous = renderer.getRenderTarget();
+    const clear = renderer.getClearColor(new T.Color());
+    const alpha = renderer.getClearAlpha();
+    const pixels = new Uint8Array(size * size * 4);
+    try {
+      renderer.setRenderTarget(target);
+      renderer.setClearColor(0, 0);
+      renderer.render(stage, camera);
+      renderer.readRenderTargetPixels(target, 0, 0, size, size, pixels);
+    } finally {
+      renderer.setRenderTarget(previous);
+      renderer.setClearColor(clear, alpha);
+      target.dispose();
+      release(stage);
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    const image = ctx.createImageData(size, size);
+    for (let row = 0; row < size; row++) {
+      const offset = row * size * 4;
+      image.data.set(pixels.subarray(offset, offset + size * 4), (size - 1 - row) * size * 4);
+    }
+    ctx.putImageData(image, 0, 0);
+    return canvas;
+  }
   show(key) {
     this.cancel();
     if (this.root) {
@@ -69,7 +108,7 @@ export class Studio {
       this.scene.remove(this.root);
     }
     this.root = group(this.scene);
-    this.key = key;
+    this.key = key;this.pendingItem=null;this.autoPour=null;
     this.focus = 0;
     this.zoom = false;
     this.shadowAt = -Infinity;
@@ -85,18 +124,18 @@ export class Studio {
     const ids =
       key === 'forest'
         ? [state.selected]
-        : Object.keys(names).filter((k) => state.friends[k]);
+        : visibleFriends();
     const spots = {
       cream: [0, 0.63],
-      blue: key === 'living' ? [-1.48, 0.84] : [-0.93, -1.5],
-      gold: key === 'living' ? [1.23, 0.79] : [0.9, -1.44]
+      blue: ['living','school'].includes(key) ? [-1.48, 0.84] : [-0.93, -1.5],
+      gold: ['living','school'].includes(key) ? [1.23, 0.79] : [0.9, -1.44]
     };
     for (const id of ids) {
       const data = state.friends[id],
         f = friend(this.root, id, data);
       this.friends[id] = f;
       const s = data.spots?.[key];
-      const [x, z] = spots[id];
+      const [x, z] = spots[Object.keys(spots)[ids.indexOf(id)]];
       f.root.position.set(s?.x ?? (key === 'forest' ? 0 : x), 0.11, s?.z ?? z);
       f.angle = s?.angle || 0;
       f.root.rotation.y = f.angle;
@@ -254,6 +293,7 @@ export class Studio {
   }
   select(id) {
     if (state.selected !== id) {
+      document.querySelector('#quick-look')?.remove();
       state.selected = id;
       save();
       this.update();
@@ -264,7 +304,7 @@ export class Studio {
     return this.ray.ray.intersectPlane(plane, V());
   }
   down(e) {
-    if (this.drag || this.key === 'forest' || !unlocked() || e.button !== 0)
+    if (this.autoPour || this.drag || this.key === 'forest' || !unlocked() || e.button !== 0)
       return;
     this.cast(e);
     const { tag, point } = this.pick();
@@ -372,6 +412,8 @@ export class Studio {
       if (this.key === 'wardrobe') {
         f.root.rotation.y = f.angle + dx * 0.014;
       } else this.react(f, 'pet');
+    } else if (['schoolbell','schoolseat','chalkboard','globe','schoolbook'].includes(id)) {
+      if(id==='globe')n.userData.sphere.rotation.y=dx*.022;
     } else if (id === 'door') {
       n.rotation.y = clamp(d.rot.y - Math.max(dx, -dy) * 0.018, -2.35, 0);
       this.room.nodes.berry.visible = n.rotation.y < -0.78;
@@ -535,6 +577,7 @@ export class Studio {
     if (d.n.userData.owner) this.friends[d.n.userData.owner].held = d.n;
   }
   cancel() {
+    this.pendingItem=null;if(this.autoPour){const a=this.autoPour;a.pitcher.position.copy(a.origin);a.pitcher.rotation.copy(a.rotation);this.autoPour=null}
     const d = this.drag;
     if (!d) return;
     this.drag = null;
@@ -612,6 +655,22 @@ export class Studio {
     this.cast(e);
     const { id, n, f } = d;
     let keep = false;
+    const selectedItem=this.pendingItem;
+    this.pendingItem=null;
+    if (!d.moved && selectedItem && selectedItem.visible){
+      if(selectedItem.name==='pitcher' && id==='cup'){
+        const pitcher=selectedItem;this.autoPour={pitcher,origin:pitcher.position.clone(),rotation:pitcher.rotation.clone()};
+        pitcher.rotation.z=1.06;
+        const tip=V(-.14,.46,0).applyQuaternion(pitcher.quaternion);
+        pitcher.position.copy(n.position).add(V(0,.66,0)).sub(tip);
+        return;
+      }
+      if(f && ['head','friend'].includes(d.kind)){
+        if(['berry','snack','cup'].includes(selectedItem.name) && this.mouthAt(e)!==f){this.notice('입 가까이를 톡 눌러 주세요');this.pendingItem=selectedItem;return}
+        this.drag={...d,kind:'object',id:selectedItem.name,n:selectedItem,f:null,moved:true,parent:selectedItem.parent,local:selectedItem.position.clone(),rot:selectedItem.rotation.clone()};
+        return this.up(e);
+      }
+    }
     if (d.kind === 'camera') {
       if (!d.moved) {
         const p = this.pos(e, new T.Plane(V(0, 1, 0), -0.11)),
@@ -701,6 +760,58 @@ export class Studio {
         );
       return;
     }
+    if (['schoolbell', 'schoolseat', 'chalkboard', 'globe', 'schoolbook'].includes(id)) {
+      if (id === 'schoolseat') {
+        this.sit(this.current(), id);
+        return;
+      }
+      if (id === 'chalkboard') {
+        const hit = this.pick();
+        if (hit.tag !== n) return;
+        chalkMark(n, hit.point, this.current().id === 'moss' ? 'leaf' : 'star');
+      }
+      if (id === 'globe') n.userData.spin = 2.8;
+      if (id === 'schoolbell') n.userData.ring = 1;
+      if (id === 'schoolbook') {
+        const open = !n.userData.page.visible;
+        n.userData.cover.rotation.z = open ? 2.4 : 0;
+        n.userData.page.visible = open;
+        if (!open) return;
+      }
+      tone({ chalkboard: 1, globe: 2, schoolbook: 0, schoolbell: 4 }[id]);
+      const student = this.current();
+      const lesson = schoolLesson(student.data, student.id, id);
+      if (lesson) {
+        this.react(student, lesson.action);
+        if (lesson.earned) {
+          this.care(student, 2, 3);
+          this.notice(lesson.complete ? `${lesson.message} 활동 별 3개를 모았어요!` : `${lesson.message} 활동 별 ${student.data.schoolStars}/3`);
+        } else {
+          this.notice(lesson.message);
+        }
+      } else {
+        this.react(student, id === 'schoolbell' ? 'surprise' : 'schoolRead');
+      }
+      const observers = Object.values(this.friends).filter(friend =>
+        friend !== student && friend.pose !== 'bed'
+      );
+      for (const observer of observers) {
+        observer.lookAtProp = { x: n.position.x, until: this.last + 1500 };
+        if (lesson?.complete) this.react(observer, lesson.action);
+      }
+      if (lesson?.complete && observers.length) {
+        if (id === 'chalkboard') {
+          chalkMark(n, n.localToWorld(V(.98, .28, .134)), 'leaf');
+        } else if (id === 'schoolbell') {
+          tone(2, .035);
+          for (const observer of observers) this.particle(
+            observer.root.position.clone().add(V(0, 1.45, .2)), 0xffd283
+          );
+        }
+        this.notice(lesson.shared);
+      }
+      return;
+    }
     if (id === 'lamp') {
       this.light = !this.light;
       this.sun.intensity = this.light ? 2.15 : 0.55;
@@ -708,11 +819,23 @@ export class Studio {
       return;
     }
     if (!d.moved) {
+      if(id==='lid'){n.rotation.x=n.rotation.x>.55?0:1.58;this.room.nodes.bear.visible=n.rotation.x>.55||!!this.room.nodes.bear.userData.owner;tone(1);return}
+      if(id==='door'){n.rotation.y=n.rotation.y<-.78?0:-2.25;this.room.nodes.berry.visible=n.rotation.y<-.78;tone(1);return}
+      if(id==='page'){n.rotation.z=n.rotation.z>1?0:2.85;tone(2);return}
+      if(this.room.seats[id]){this.sit(this.current(),id);return}
+      if(sets[id]){Object.assign(this.current().data.look,sets[id]);this.rebuild(state.selected);save();tone(1);return}
       if (id.startsWith('placed')) {
         const a = state.pet.furniture[this.key][Number(id.slice(6))];
         a.rotation = n.rotation.y += Math.PI / 4;
         save();
         tone(1);
+      }
+      if(['berry','snack','cup','bear','pitcher','wand'].includes(id)){
+        if(id==='cup'&&this.water<.65){this.notice('물병을 누른 뒤 컵을 눌러 주세요');return}
+        if(id==='bear'&&n.userData.owner){this.friends[n.userData.owner].held=null;delete n.userData.owner;this.room.moving.attach(n);n.position.copy(n.userData.home);return}
+        this.pendingItem=n;tone(0);
+        this.notice(id==='pitcher'?'물을 받을 컵을 눌러 주세요':['berry','snack','cup'].includes(id)?'친구의 입을 눌러 주세요':'건네줄 친구를 눌러 주세요');
+        return;
       }
       if (id === 'board') this.onCook?.();
       if (id.startsWith('plot')) this.plot(id, 'harvest');
@@ -919,7 +1042,7 @@ export class Studio {
         f.root.position.z = -0.88 - 1.8 * Math.sin(a);
         f.root.position.y = 0.66 + 1.8 * (1 - Math.cos(a));
       }
-      animate(f, ms / 1000);
+
       if (!(this.drag?.f === f && this.drag.seat))
         f.shadow.position.set(f.root.position.x, 0.105, f.root.position.z);
       f.shadow.visible = !this.room.seats[f.pose];
@@ -930,9 +1053,12 @@ export class Studio {
               -0.34,
               0.34
             )
-          : 0;
+          : f.lookAtProp?.until > ms
+            ? clamp((f.lookAtProp.x - f.root.position.x) * 0.25, -0.5, 0.5)
+            : 0;
+      animate(f, ms / 1000);
     }
-    if (this.drag?.id === 'pitcher' && this.checkPour()) {
+    if ((this.drag?.id === 'pitcher'||this.autoPour) && this.checkPour()) {
       this.water = Math.min(1, this.water + dt * 0.82);
       const c = this.room.nodes.cup;
       this.setCup(this.water);
@@ -940,6 +1066,7 @@ export class Studio {
         b = c.localToWorld(V(0, 0.27, 0));
       this.particle(a.lerp(b, (ms % 260) / 260), 0x83c4ce);
     }
+    if(this.autoPour&&this.water>=1){const {pitcher,origin,rotation}=this.autoPour;pitcher.position.copy(origin);pitcher.rotation.copy(rotation);this.autoPour=null;tone(2)}
     const ball = this.room.nodes.ball,
       r = ball?.userData.roll;
     if (r) {
@@ -981,6 +1108,9 @@ export class Studio {
       b.position.x = 1.43 + 0.32 * Math.sin(ms * 0.0014);
       for (const w of b.children) w.rotation.y = 0.58 * Math.sin(ms * 0.013);
     }
+    const {globe,schoolbell}=this.room.nodes;
+    if(globe?.userData.spin){globe.userData.sphere.rotation.y+=globe.userData.spin*dt;globe.userData.spin=Math.max(0,globe.userData.spin-dt*1.6)}
+    if(schoolbell?.userData.ring){schoolbell.userData.ring=Math.max(0,schoolbell.userData.ring-dt);schoolbell.userData.bell.rotation.z=Math.sin(ms*.025)*.55*schoolbell.userData.ring}
     if (this.room.nodes.swing) {
       this.room.nodes.swing.rotation.x = this.swing * Math.sin(ms / 435);
       this.swing *= Math.exp(-dt * 0.66);

@@ -4,6 +4,7 @@ import {state} from './state.js';
 class Playfield extends Phaser.Scene {
   constructor(){super('world')}
   preload(){
+    for(const id of ["cream","blue","gold","moss","lilac","coral"])this.load.image("pal-"+id,"./assets/pals/"+id+".png");
     for(const key of ['forest','shop','momo','gift','fridge-closed','fridge-open','pitcher','cup','fish','curtain-closed','curtain-open','chest-closed','chest-open','sofa','bookcase',...decorations.map(([key])=>key).filter(key=>!propKeys.includes(key)),...propKeys,...clothes.slice(1).filter(key=>key!=='season'),'butterfly'])this.load.image(key,`./assets/${key}.webp`);
   }
   create(){
@@ -75,32 +76,36 @@ class Playfield extends Phaser.Scene {
       if(this.drag?.action==='pour')this.endPour();
       this.drag=null;this.origin=null;this.gaze=null;
     });
-    this.scale.on('resize',()=>{if(this.config&&!this.miniUpdate)this.show(...this.config)});
+    this.scale.on('resize',()=>{if(this.config&&!this.miniFriend&&!this.miniUpdate)this.show(...this.config)});
     this.game.events.emit('momo-ready',this);
   }
-  show(key,callback){
-    this.config=[key,callback];this.callback=callback;this.room=rooms[key]?key:null;
+  show(key, callback, minigame = false){
+    this.config=[key,callback,minigame];this.callback=callback;this.room=!minigame && rooms[key]?key:null;
     for(const group of [this.art,this.touch,this.effects])group.clear(true,true);
     this.tweens.killAll();
+    if (this.miniFriend) this.textures.remove('current-mini-friend');
+    this.miniFriend = null;
     this.miniUpdate=this.miniInput=this.miniMove=null;
     this.drag=this.origin=null;this.poseY=null;this.roomLights={};this.bubbles=[];this.gaze=null;this.cupFill=0;this.pouring=false;this.fridgeMoving=false;
     const {width:w,height:h}=this.scale;
-    const wide=this.room&&w/h>=1.55, background=wide?key+'-wide':key;
-    const ready=this.textures.exists(background), bg=this.add.image(w/2,h/2,ready?background:'forest').setDepth(-4);
-    this.art.add(bg);
-    const room=this.room;
-    const fit=()=>{
-      const ratio=Math.max(w/bg.width,h/bg.height);
-      bg.setScale(ratio);
-      if(room&&w>h)bg.setDisplaySize(w,h);
-    };
-    fit();
-    if(!ready){
-      this.load.once('filecomplete-image-'+background,()=>{
-        if(bg.active){bg.setTexture(background);fit()}
-      });
-      this.load.image(background,`./assets/${background}.webp`);
-      if(!this.load.isLoading())this.load.start();
+    if (!minigame) {
+      const wide=this.room&&w/h>=1.55, background=wide?key+'-wide':key;
+      const ready=this.textures.exists(background), bg=this.add.image(w/2,h/2,ready?background:'forest').setDepth(-4);
+      this.art.add(bg);
+      const room=this.room;
+      const fit=()=>{
+        const ratio=Math.max(w/bg.width,h/bg.height);
+        bg.setScale(ratio);
+        if(room&&w>h)bg.setDisplaySize(w,h);
+      };
+      fit();
+      if(!ready){
+        this.load.once('filecomplete-image-'+background,()=>{
+          if(bg.active){bg.setTexture(background);fit()}
+        });
+        this.load.image(background,`./assets/${background}.webp`);
+        if(!this.load.isLoading())this.load.start();
+      }
     }
     this.filter=this.add.rectangle(w/2,h/2,w,h,0x171534,0).setDepth(1);
     this.art.add(this.filter);
@@ -125,6 +130,12 @@ class Playfield extends Phaser.Scene {
     if(this.room==='garden')this.garden();
     if(this.room==='bedroom'&&state.pet.sleep){this.poseY=this.baseY-this.size*.06;this.cover()}
     this.react(state.pet.sleep?'sleep':'idle',0);
+  }
+  useMiniFriend(canvas) {
+    this.textures.addCanvas('current-mini-friend', canvas);
+    this.actor.list.forEach(part => part.setVisible(false));
+    this.miniFriend = this.add.image(0, 0, 'current-mini-friend').setDisplaySize(this.size, this.size);
+    this.actor.add(this.miniFriend);
   }
   cropSprite(u,v,uw,vh,index=this.actor.length){
     const s=this.size;
@@ -332,6 +343,10 @@ class Playfield extends Phaser.Scene {
     this.actor.y=(this.poseY??this.baseY)-(bop?Math.abs(Math.sin(t*(a==='walk'?9:12)))*s*.12:Math.sin(t*2)*s*.009);
     this.actor.rotation=['pet','dance','swing','blush'].includes(a)?Math.sin(t*8)*.085:0;
     this.actor.setScale(1+Math.sin(t*2)*.013,1+Math.sin(t*2)*.017);
+    if (this.miniFriend) {
+      this.shadow.x = this.actor.x;
+      return;
+    }
     if(this.blanket?.active)this.blanket.setScale(this.blanketScales[0],this.blanketScales[1]*(1+Math.sin(t*2)*.026));
     const clapping=a==='clap';
     const beat=(1+Math.cos(t*22))/2;

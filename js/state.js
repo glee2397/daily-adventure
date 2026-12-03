@@ -1,4 +1,4 @@
-import { legacyLook } from './studio/friends.js';
+import { legacyLook, names } from './studio/friends.js';
 export const KEY = 'dailyAdventure.v3';
 export const date = (d = new Date()) =>
   [d.getFullYear(), d.getMonth() + 1, d.getDate()]
@@ -149,6 +149,9 @@ export function normalize(raw) {
   if (!record(s.friends)) throw Error('친구 기록 손상');
   for (const [i, id] of ['cream', 'blue', 'gold'].entries()) {
     if (!s.friends[id] && points >= i * 300) s.friends[id] = newFriend(id, p);
+  }
+  for(const id of Object.keys(s.friends)){
+    if(!Object.hasOwn(names,id))throw Error('친구 종류를 확인해 주세요.');
     const f = s.friends[id];
     if (!f) continue;
     if (
@@ -181,6 +184,8 @@ export function normalize(raw) {
       );
     if (!validLook(f.look) || !f.outfits.every(validLook))
       throw Error('친구의 코디 기록이 손상되었습니다.');
+    if (!Number.isInteger(f.schoolStars) || f.schoolStars < 0 || f.schoolStars > 3)
+      f.schoolStars = 0;
     f.spots ??= {};
     if (
       !record(f.spots) ||
@@ -190,8 +195,13 @@ export function normalize(raw) {
     )
       throw Error('친구 위치 기록이 손상되었습니다.');
   }
-  if (!['cream', 'blue', 'gold'].includes(s.selected) || !s.friends[s.selected])
+  if (!Object.hasOwn(names,s.selected) || !s.friends[s.selected])
     s.selected = 'cream';
+  if (Array.isArray(s.party)) {
+    s.party=[...new Set(s.party)].filter(id=>Object.hasOwn(names,id)&&s.friends[id]).slice(0,3);
+    if(!s.party.length)s.party=['cream'];
+    if(!s.party.includes(s.selected))s.selected=s.party[0];
+  }
   return s;
 }
 export let issue = '';
@@ -230,6 +240,16 @@ function load() {
   return normalize(defaults());
 }
 export let state = load();
+export function invite(id){
+ if(!Object.hasOwn(names,id))return false;
+ if(!state.friends[id]&&!['moss','lilac','coral'].includes(id))return false;
+ state.friends[id]??=newFriend(id,state.pet);
+ const party=visibleFriends().filter(k=>k!==id);
+ state.party=[...party.slice(0,2),id];state.selected=id;save();return true;
+}
+export function visibleFriends(){
+ return Array.isArray(state.party)?[...new Set(state.party)].filter(k=>Object.hasOwn(names,k)&&state.friends[k]).slice(0,3):Object.keys(names).filter(k=>state.friends[k]).slice(0,3)
+}
 export function unlockFriends() {
   for (const [i, id] of ['cream', 'blue', 'gold'].entries())
     if (level() > i && !state.friends[id])

@@ -18,7 +18,9 @@ const wood = 0xb1815d,
   pink = 0xcf8e85,
   gold = 0xdaae64,
   ink = 0x635346;
+import {classroom} from './school.js';
 export const themes = {
+  school:['SCHOOL','새싹 교실',0xffe4cd,0xb9d4af],
   living: ['SALON', '살구빛 거실', 0xf0ceb2, 0x90b1a0],
   kitchen: ['PANTRY', '딸기 주방', 0xf1d8ba, 0xaec1a1],
   wardrobe: ['ATELIER', '리본 드레스룸', 0xebc9c1, 0xc49d9f],
@@ -652,6 +654,17 @@ export function buildRoom(root, key, pet) {
       loop(g, pink, 0, 0.26, 0, 0.1, 0.026);
     });
   }
+  if(outside){
+    // Little flower islands leave the central play surface clear.
+    for(let i=0;i<16;i++){
+      const x=(i%2?1:-1)*(2.10+(i%4)*.32);
+      const z=-1.50+(i%7)*.48;
+      const stem=group(fixed,x,.04,z);
+      tube(stem,0x8bb785,0,.085,0,.014,.018,.17);
+      bloom(stem,[0xffdb91,0xf0b7b1,0xfff4d8][i%3],0,.20,0,.38);
+    }
+  }
+  if(key==='school')classroom(fixed,item,seat);
   batchFixed(fixed);
   return { nodes, seats, fixed, moving };
 }

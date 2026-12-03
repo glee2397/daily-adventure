@@ -40,8 +40,10 @@ function surface(material, batch, kind = 0) {
       .replace(
         '#include <opaque_fragment>',
         `float rim = abs(dot(normalize(normal),normalize(vViewPosition)));
-   float ink = smoothstep(.085,.32,rim);
-   outgoingLight = mix(outgoingLight * vec3(.60,.51,.51), outgoingLight, mix(ink,1.0,.22));
+   float ink = smoothstep(.11,.19,rim);
+   float band=smoothstep(.38,.44,dot(normalize(normal),normalize(vec3(-.35,.75,.57))));
+   vec3 paper=diffuseColor.rgb*(.73+.31*band);
+   outgoingLight=mix(vec3(.095,.069,.072),mix(paper,outgoingLight,.32),ink);
    #include <opaque_fragment>`
       )
       .replace(

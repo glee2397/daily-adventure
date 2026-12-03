@@ -1,3 +1,4 @@
+import {visitors,quickLook} from './studio/palette.js';
 import { Studio } from './studio/play.js';
 import { editor } from './studio/editor.js';
 import { names } from './studio/friends.js';
@@ -31,7 +32,7 @@ const scale = (names) =>
     .join('');
 const panels = {
   home: '오늘의 모험',
-  house: '모모의 집',
+  house: '친구들의 집',
   calendar: '달력',
   shop: '상점',
   settings: '부모 설정'
@@ -84,6 +85,8 @@ function updateHUD() {
       : '';
   const focus = $('friend-name');
   if (focus) focus.textContent = names[S.state.selected];
+  const schoolProgress = $('school-progress');
+  if (schoolProgress) schoolProgress.textContent = `활동 별 ${S.state.friends[S.state.selected].schoolStars || 0}/3`;
   const meters = $('meters');
   if (meters)
     meters.innerHTML = scale([
@@ -96,6 +99,7 @@ function updateHUD() {
     ]);
 }
 function render(reset = false) {
+ document.querySelector('#quick-look')?.remove();
   const key =
     view === 'house'
       ? mini === null
@@ -110,7 +114,7 @@ function render(reset = false) {
       studio.hide();
       $('world').hidden = false;
       world.scene.resume();
-      world.show(key, () => {});
+      world.show(key, () => {}, true);
     } else {
       $('world').hidden = true;
       world?.scene.pause();
@@ -132,13 +136,13 @@ function home() {
     n = list.filter((t) => d.done.includes(t.id)).length;
   const item = (t) =>
     `<button class="quest ${d.done.includes(t.id) ? 'done' : ''}" data-act="quest" data-value="${e(t.id)}" aria-pressed="${d.done.includes(t.id)}"><i>${d.done.includes(t.id) ? '✓' : '✦'}</i><span>${e(t.name)}</span><small>${d.done.includes(t.id) ? '완료' : `+${t.value ?? 10}`}</small></button>`;
-  return `<span class="warm-banner">숲속 친구들의 집</span><div class="quest-area"><div class="wing">${list.slice(0, split).map(item).join('')}</div><div class="wing">${list.slice(split).map(item).join('')}</div></div>
+  return `<span class="warm-banner">새싹마을</span><div class="quest-area"><div class="wing">${list.slice(0, split).map(item).join('')}</div><div class="wing">${list.slice(split).map(item).join('')}</div></div>
  <div class="caption"><h1>${g === 'morning' ? '아침 모험' : '저녁 모험'}</h1><small>${n} / ${list.length} 완료 · ${S.unlocked() ? '집에서 놀 수 있어요' : '현재 시간대 퀘스트를 마치면 집이 열려요'}</small>${b(g === 'morning' ? '저녁 보기' : '아침 보기', 'phase', g === 'morning' ? 'evening' : 'morning')}</div>`;
 }
 function house() {
   if (mini !== null)
-    return `<div class="room-info"><b>${games[mini][0]}</b> · <span id="mini-score"></span> ${b('그만하기', 'mini-exit')}</div>`;
-  const hints = {
+    return `<div class="room-info"><b>${games[mini][0]}</b> · ${names[S.state.selected]} · <span id="mini-score"></span> ${b('그만하기', 'mini-exit')}</div>`;
+  const hints = {school:'친구를 바꿔 가며 칠판·그림책·종을 눌러 좋아하는 활동을 찾아보세요.',
     living: '보늬의 몸을 잡아 소파 위에 놓아 보세요.',
     kitchen: '냉장고 오른쪽 손잡이를 오른쪽으로 당겨요.',
     wardrobe: '옷을 몸에 가져가고, 얼굴을 밀어 돌려 보세요.',
@@ -146,7 +150,7 @@ function house() {
     garden: '씨앗을 화단에 옮기고 물을 주세요.',
     bath: '친구를 욕조에 놓고 비누를 문질러 주세요.'
   };
-  const art = {
+  const art = {school:'book',
     living: 'sofa',
     kitchen: 'berry',
     bath: 'soap',
@@ -161,8 +165,9 @@ function house() {
        `<button data-act="room" data-value="${k}" aria-current="${k === room}"><img src="./assets/${art[k]}.webp" alt="">${v[0]}</button>`
    )
    .join('')}</div>
- <div class="friend-card"><b id="friend-name"></b><small>함께하는 친구</small></div><div id="meters" class="status"></div>
- <div class="room-side">${room === 'wardrobe' ? b('코디', 'fit') + b('확대', 'zoom') : ''}${b('놀이', 'minis')}${b('도감', 'inventory')}${b('조작 도움', 'assist')}</div>
+ <details class="friend-card"><summary><b id="friend-name"></b> 상태</summary><div id="meters" class="status"></div></details>
+ ${room === 'school' ? '<div id="school-progress"></div>' : ''}
+ <div class="room-side">${b('친구 부르기','visitors')}${b('꾸미기','quick-look')}${room==='wardrobe'?b('확대','zoom'):''}${b('놀이', 'minis')}<details class="room-extras"><summary>더 보기</summary><div>${b('도감', 'inventory')}${b('조작 도움', 'assist')}</div></details></div>
  ${!S.state.settings.seen?.[room] ? `<button class="hint" data-act="hint">${hints[room]}　×</button>` : ''}`;
 }
 function calendar() {
@@ -219,7 +224,7 @@ function calendar() {
 function shop() {
   return panel(
     '별빛 상점',
-    `<h3>모모의 물건</h3><div class="item-list">${inventory.map(([n, c, l, k], i) => `<article><img src="./assets/${k}.webp" alt=""><b>${n}</b>${S.state.pet.inventory.includes(n) ? '<small>보유 중</small>' : b(S.level() < l ? `Lv. ${l}에 열려요` : `${c} 별`, 'buy-item', i, S.level() < l ? 'disabled' : '')}</article>`).join('')}</div>
+    `<h3>친구들의 물건</h3><div class="item-list">${inventory.map(([n, c, l, k], i) => `<article><img src="./assets/${k}.webp" alt=""><b>${n}</b>${S.state.pet.inventory.includes(n) ? '<small>보유 중</small>' : b(S.level() < l ? `Lv. ${l}에 열려요` : `${c} 별`, 'buy-item', i, S.level() < l ? 'disabled' : '')}</article>`).join('')}</div>
  <h3>실제 생활 보상</h3>${S.state.rewards.map((t) => row(`<span>${e(t.name)} · ${t.cost} 별</span>` + b('교환 신청', 'buy-real', t.id))).join('')}
  <h3>교환 기록</h3>${S.state.orders.map((t) => row(`<span>${e(t.date)} ${e(t.name)} · ${e(t.status)}</span>`)).join('')}`
   );
@@ -487,6 +492,7 @@ async function miniStart(i) {
   mini = i;
   render(true);
   world.touch.clear(true, true);
+  world.useMiniFriend(studio.miniPortrait(S.state.selected));
   if (i >= 3) {
     world.actor.x = world.shadow.x = world.scale.width * 0.19;
     world.actor.setScale(0.8);
@@ -513,6 +519,8 @@ async function miniStart(i) {
   );
 }
 const handlers = {
+  visitors:()=>visitors(dialog,heading,id=>{render(true);const f=studio.friends[id];if(!f.walk){const dest=f.root.position.clone();f.root.position.x+=1.3;f.walk={dest}}notify(names[id]+'와 함께 놀아요')}),
+  'quick-look':()=>quickLook(studio,()=>editor(studio,dialog,heading)),
   fit: () => editor(studio, dialog, heading),
   zoom: () => {
     studio.zoom = !studio.zoom;
@@ -537,7 +545,7 @@ const handlers = {
             .map((k) =>
               b(
                 {
-                  sofa: '소파',
+                  schoolseat:'학교 의자',sofa: '소파',
                   tub: '욕조',
                   bed: '침대',
                   swing: '그네',
