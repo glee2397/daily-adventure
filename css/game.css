@@ -113,3 +113,23 @@ body[data-view=house] .room-head small { display: none; }
   #school-progress { bottom: 27%; }
 }
 body[data-view=mini] #mini-score { font-weight: 750; white-space: nowrap; }
+
+/* Storybook trim and soft, raised controls on every room. */
+:root { --ink: #51404b; --paper: #fff7eb; }
+body[data-view=house] #lighting { background: linear-gradient(0deg,#70424a28,transparent 23%); }
+.room-head, #progress, .roomtabs, #nav, details.friend-card, .room-extras {
+  background: #fff6e9;
+  border-color: #bd9289;
+  box-shadow: 0 4px 0 #79575c37;
+}
+.room-head h1 { color: #764e68; }
+.roomtabs button[aria-current=true], #nav button[aria-current=true], button.primary {
+  background: #946781; color: #fff9ed;
+}
+.room-side button { background: #fff2df; border-color: #bd9289; }
+#toast { background: #9a607a; border: 2px solid #f9d3bc; }
+button:active { scale: .97; }
+
+/* Disable the double-tap zoom gesture while keeping pinch zoom on menus. */
+html, body, #app, button, summary, dialog { touch-action: manipulation; }
+#studio canvas, #world canvas { touch-action: none; }
