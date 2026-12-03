@@ -1,0 +1,13 @@
+{
+  "stars": 1,
+  "spin": 0.93024,
+  "pose": "schoolseat",
+  "color": "#d7edbd",
+  "shape": "sprout",
+  "party": [
+    "cream",
+    "moss",
+    "coral"
+  ],
+  "selected": "coral"
+}

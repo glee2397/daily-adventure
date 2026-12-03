@@ -1,0 +1,9 @@
+{
+  "waiting": "PASS",
+  "previousPageCoherent": "PASS",
+  "activationAfterAllTabsClose": "PASS",
+  "offlineAfterUpdate": "PASS",
+  "caches": [
+    "momo-story-school-4.0.2"
+  ]
+}
